@@ -36,18 +36,18 @@
     <header class="site-header">
         <div class="nav-container">
             <div class="brand">
-                <a href="#top" class="logo">Alex Rivera</a>
+                <a href="#/" data-route-link="/" class="logo">Alex Rivera</a>
                 <span class="tagline">Front-End &amp; a11y</span>
             </div>
 
             <nav aria-label="Primary Navigation">
                 <ul class="nav-links">
-                    <li><a href="#top">Home</a></li>
-                    <li><a href="#about">About</a></li>
-                    <li><a href="#projects">Projects</a></li>
-                    <li><a href="#weather" class="nav-highlight">Weather App</a></li>
-                    <li><a href="#todo">To-Do App</a></li>
-                    <li><a href="#contact">Contact</a></li>
+                    <li><a href="#/" data-route-link="/">Home</a></li>
+                    <li><a href="#/catalog" data-route-link="/catalog" class="nav-highlight">Store <span id="nav-cart-badge" class="nav-cart-badge" hidden>0</span></a></li>
+                    <li><a href="#/weather" data-route-link="/weather">Weather</a></li>
+                    <li><a href="#/tasks" data-route-link="/tasks">Tasks</a></li>
+                    <li><a href="#/about" data-route-link="/about">About</a></li>
+                    <li><a href="#/contact" data-route-link="/contact">Contact</a></li>
                 </ul>
             </nav>
 
@@ -59,61 +59,160 @@
 
     <main id="main-content" class="page-container">
 
-        <!-- 1. Hero Section -->
-        <section id="hero" class="hero-section" aria-labelledby="hero-title">
-            <div class="hero-content">
-                <span class="status-badge">&bull; Open to New Opportunities</span>
-                <h1 id="hero-title">Crafting fast, accessible, and responsive web experiences.</h1>
-                <p class="hero-intro">
-                    Hi, I'm Alex Rivera. I build modern websites using pure semantic HTML5, fluid CSS3 Grid &amp; Flexbox architectures, and WCAG-compliant design principles. No bloated libraries—just clean, performant code that works smoothly across every device.
-                </p>
-                <div class="hero-actions">
-                    <a href="#weather" class="btn btn-primary">Weather Dashboard &rarr;</a>
-                    <a href="#todo" class="btn btn-accent">Try To-Do App</a>
-                    <a href="#projects" class="btn btn-secondary">View Projects</a>
+        <!-- ROUTE: Home Overview -->
+        <div id="view-home" class="route-view" data-route-view>
+            <!-- 1. Hero Section -->
+            <section id="hero" class="hero-section" aria-labelledby="hero-title">
+                <div class="hero-content">
+                    <span class="status-badge">&bull; Open to New Opportunities</span>
+                    <h1 id="hero-title">Crafting fast, accessible, and responsive web experiences.</h1>
+                    <p class="hero-intro">
+                        Hi, I'm Alex Rivera. I build modern web applications, accessible UI kits, and developer tools designed for speed and universal usability across every device.
+                    </p>
+                    <div class="hero-actions">
+                        <a href="#/catalog" data-route-link="/catalog" class="btn btn-primary">Browse Store &rarr;</a>
+                        <a href="#/weather" data-route-link="/weather" class="btn btn-accent">Live Weather</a>
+                        <a href="#/about" data-route-link="/about" class="btn btn-secondary">About &amp; Work</a>
+                    </div>
                 </div>
-            </div>
 
-            <figure class="hero-figure">
-                <img src="images.jpg" alt="Alex Rivera working on a modern laptop at a tidy desk" class="hero-image" width="560" height="375" loading="eager">
-                <figcaption>Designing accessible architectures from the ground up.</figcaption>
-            </figure>
-        </section>
+                <figure class="hero-figure">
+                    <img src="images.jpg" alt="Alex Rivera working on a modern laptop at a tidy desk" class="hero-image" width="560" height="375" loading="eager">
+                    <figcaption>Designing accessible architectures from the ground up.</figcaption>
+                </figure>
+            </section>
 
-        <!-- 2. Core Engineering Pillars -->
-        <section class="features-section" aria-labelledby="features-title">
-            <div class="section-header">
-                <h2 id="features-title">Core Engineering Pillars</h2>
-                <p>Modern web development founded on longevity, performance, and universal usability.</p>
-            </div>
+            <!-- 2. Core Engineering Pillars -->
+            <section class="features-section" aria-labelledby="features-title">
+                <div class="section-header">
+                    <h2 id="features-title">Core Engineering Pillars</h2>
+                    <p>Modern web development founded on longevity, performance, and universal usability.</p>
+                </div>
 
-            <div class="features-grid">
-                <article class="feature-card">
-                    <div class="card-icon" aria-hidden="true">🏗️</div>
-                    <h3>Semantic HTML5</h3>
-                    <p>
-                        Structured with native landmarks, descriptive tags, and clean hierarchies that provide assistive tech with natural screen reader navigation.
-                    </p>
-                </article>
+                <div class="features-grid">
+                    <article class="feature-card">
+                        <div class="card-icon" aria-hidden="true">🛍️</div>
+                        <h3>UI Kits &amp; Storefront</h3>
+                        <p>
+                            Production-ready accessible components, fluid CSS Grid layouts, and performance guides ready for immediate integration.
+                        </p>
+                        <div class="card-links">
+                            <a href="#/catalog" data-route-link="/catalog" class="text-link">Explore Catalog &rarr;</a>
+                        </div>
+                    </article>
 
-                <article class="feature-card">
-                    <div class="card-icon" aria-hidden="true">📐</div>
-                    <h3>Responsive CSS3 Architecture</h3>
-                    <p>
-                        Engineered with CSS Grid and Flexbox using fluid units and custom variables. Flawless transitions between mobile, tablet, and widescreen.
-                    </p>
-                </article>
+                    <article class="feature-card">
+                        <div class="card-icon" aria-hidden="true">⛅</div>
+                        <h3>Live Weather Forecast</h3>
+                        <p>
+                            Real-time local conditions, hourly trends, and 5-day global forecasts powered by resilient asynchronous data fetching.
+                        </p>
+                        <div class="card-links">
+                            <a href="#/weather" data-route-link="/weather" class="text-link">Check Forecast &rarr;</a>
+                        </div>
+                    </article>
 
-                <article class="feature-card">
-                    <div class="card-icon" aria-hidden="true">♿</div>
-                    <h3>Accessibility (WCAG 2.1)</h3>
-                    <p>
-                        High contrast ratios, complete keyboard navigability, clear focus indicators, and aria-landmarks for genuine universal inclusion.
-                    </p>
-                </article>
-            </div>
-        </section>
+                    <article class="feature-card">
+                        <div class="card-icon" aria-hidden="true">✅</div>
+                        <h3>Workspace Task Manager</h3>
+                        <p>
+                            Distraction-free task list with instant status filtering, inline editing, and automatic browser storage persistence.
+                        </p>
+                        <div class="card-links">
+                            <a href="#/tasks" data-route-link="/tasks" class="text-link">Open Tasks &rarr;</a>
+                        </div>
+                    </article>
+                </div>
+            </section>
+        </div>
 
+        <!-- ROUTE: Digital Store & Product Catalog -->
+        <div id="view-catalog" class="route-view" data-route-view hidden>
+            <section class="content-section catalog-section" aria-labelledby="catalog-heading">
+                <div class="section-header">
+                    <h2 id="catalog-heading">Digital Store &amp; UI Kits</h2>
+                    <p>Curated templates, accessible component kits, and performance toolkits for modern teams.</p>
+                </div>
+
+                <div class="catalog-toolbar">
+                    <div class="catalog-search-wrap">
+                        <label for="catalog-search" class="visually-hidden">Search products</label>
+                        <input
+                            type="search"
+                            id="catalog-search"
+                            class="catalog-search-input"
+                            placeholder="Search UI kits, templates, guides..."
+                            autocomplete="off">
+                    </div>
+
+                    <div id="catalog-categories" class="catalog-categories" role="group" aria-label="Filter products by category">
+                        <button type="button" class="catalog-cat-btn active" data-category="All" aria-pressed="true">All</button>
+                        <button type="button" class="catalog-cat-btn" data-category="UI Kits" aria-pressed="false">UI Kits</button>
+                        <button type="button" class="catalog-cat-btn" data-category="Templates" aria-pressed="false">Templates</button>
+                        <button type="button" class="catalog-cat-btn" data-category="Tools" aria-pressed="false">Tools</button>
+                        <button type="button" class="catalog-cat-btn" data-category="Guides" aria-pressed="false">Guides</button>
+                    </div>
+
+                    <div class="catalog-sort-wrap">
+                        <label for="catalog-sort" class="visually-hidden">Sort products</label>
+                        <select id="catalog-sort" class="form-select catalog-sort-select">
+                            <option value="featured">Sort: Featured</option>
+                            <option value="price-asc">Price: Low to High</option>
+                            <option value="price-desc">Price: High to Low</option>
+                            <option value="rating">Highest Rated</option>
+                        </select>
+                    </div>
+                </div>
+
+                <p id="catalog-results-count" class="catalog-results-count">Showing 6 of 6 products</p>
+
+                <div class="catalog-layout">
+                    <div>
+                        <div id="catalog-grid" class="catalog-grid">
+                            <!-- Populated by catalog.js -->
+                        </div>
+                        <div id="catalog-empty" class="empty-state" hidden>
+                            No products match your search or selected category.
+                        </div>
+                    </div>
+
+                    <aside class="cart-panel" aria-labelledby="cart-heading">
+                        <div class="cart-header">
+                            <h3 id="cart-heading">Your Cart</h3>
+                            <button type="button" id="cart-clear-btn" class="btn-clear" hidden>Clear</button>
+                        </div>
+
+                        <ul id="cart-items-list" class="cart-items-list" aria-live="polite"></ul>
+
+                        <p id="cart-empty" class="cart-empty-text">Your cart is empty. Add any kit or guide to get started.</p>
+
+                        <dl class="cart-totals">
+                            <div class="cart-total-row">
+                                <dt>Subtotal</dt>
+                                <dd id="cart-subtotal">$0.00</dd>
+                            </div>
+                            <div class="cart-total-row">
+                                <dt>Bundle Discount ($80+)</dt>
+                                <dd id="cart-discount">$0.00</dd>
+                            </div>
+                            <div class="cart-total-row cart-grand-total">
+                                <dt>Total</dt>
+                                <dd id="cart-total">$0.00</dd>
+                            </div>
+                        </dl>
+
+                        <button type="button" id="cart-checkout-btn" class="btn btn-primary cart-checkout-btn" disabled>
+                            Complete Order
+                        </button>
+
+                        <div id="cart-feedback" class="feedback-banner" role="status" aria-live="polite" hidden></div>
+                    </aside>
+                </div>
+            </section>
+        </div>
+
+        <!-- ROUTE: About & Projects -->
+        <div id="view-about" class="route-view" data-route-view hidden>
         <!-- 3. About Section -->
         <section id="about" class="content-section" aria-labelledby="about-heading">
             <div class="section-header">
@@ -304,7 +403,10 @@
                 </article>
             </div>
         </section>
+        </div>
 
+        <!-- ROUTE: Weather Forecast -->
+        <div id="view-weather" class="route-view" data-route-view hidden>
         <!-- 5. Real-Time Weather Dashboard Section -->
         <section id="weather" class="content-section weather-section" aria-labelledby="weather-heading">
             <div class="section-header">
@@ -450,7 +552,10 @@
                 </div>
             </div>
         </section>
+        </div>
 
+        <!-- ROUTE: Task Manager -->
+        <div id="view-tasks" class="route-view" data-route-view hidden>
         <!-- 6. Interactive To-Do List Application Section -->
         <section id="todo" class="content-section" aria-labelledby="todo-section-heading">
             <div class="section-header">
@@ -503,8 +608,11 @@
                 </div>
             </div>
         </section>
+        </div>
 
-        <!-- 6. Contact Section -->
+        <!-- ROUTE: Contact -->
+        <div id="view-contact" class="route-view" data-route-view hidden>
+        <!-- 7. Contact Section -->
         <section id="contact" class="content-section" aria-labelledby="contact-heading">
             <div class="section-header">
                 <h2 id="contact-heading">Get in Touch</h2>
@@ -514,7 +622,7 @@
             <div class="contact-grid">
                 <!-- Form Container -->
                 <div class="form-container">
-                    <form action="#" method="post" aria-label="Contact Inquiries Form" class="accessible-form">
+                    <form id="contact-form" action="#" method="post" aria-label="Contact Inquiries Form" class="accessible-form">
                         
                         <!-- Details Fieldset -->
                         <fieldset class="form-fieldset">
@@ -628,6 +736,8 @@
                             <button type="reset" class="btn btn-secondary">Clear Form</button>
                         </div>
 
+                        <div id="contact-feedback" class="feedback-banner" role="status" aria-live="polite" hidden></div>
+
                     </form>
                 </div>
 
@@ -654,6 +764,16 @@
                 </aside>
             </div>
         </section>
+        </div>
+
+        <!-- ROUTE: 404 Fallback -->
+        <div id="view-not-found" class="route-view" data-route-view hidden>
+            <section class="content-section not-found-section">
+                <h2>Page Not Found</h2>
+                <p>The page you requested doesn't exist or may have moved.</p>
+                <a href="#/" data-route-link="/" class="btn btn-primary">Back to Home &rarr;</a>
+            </section>
+        </div>
 
     </main>
 
@@ -662,12 +782,12 @@
         <div class="footer-container">
             <nav aria-label="Footer Navigation">
                 <ul class="footer-nav">
-                    <li><a href="#top">Home</a></li>
-                    <li><a href="#about">About</a></li>
-                    <li><a href="#projects">Projects</a></li>
-                    <li><a href="#weather">Weather App</a></li>
-                    <li><a href="#todo">To-Do App</a></li>
-                    <li><a href="#contact">Contact</a></li>
+                    <li><a href="#/" data-route-link="/">Home</a></li>
+                    <li><a href="#/catalog" data-route-link="/catalog">Store</a></li>
+                    <li><a href="#/weather" data-route-link="/weather">Weather</a></li>
+                    <li><a href="#/tasks" data-route-link="/tasks">Tasks</a></li>
+                    <li><a href="#/about" data-route-link="/about">About</a></li>
+                    <li><a href="#/contact" data-route-link="/contact">Contact</a></li>
                 </ul>
             </nav>
 

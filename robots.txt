@@ -1,0 +1,9 @@
+# Robots.txt for Alex Rivera Portfolio
+# https://alexrivera.dev
+
+User-agent: *
+Allow: /
+
+# Sitemap Location
+Sitemap: https://alexrivera.dev/sitemap.xml
+

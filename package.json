@@ -1,0 +1,14 @@
+{
+  "name": "alex-rivera-web-capstone",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Modular SPA featuring a digital product catalog, live weather forecast, task manager, and production asset optimization pipeline.",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/verify.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

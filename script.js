@@ -1,102 +1,560 @@
-/**
- * ==========================================================================
- * Single-Page Portfolio, Weather Dashboard & Task Manager — Vanilla JavaScript
- * Features:
- *  1. Light/Dark Theme Switcher (with localStorage & system preference)
- *  2. Scroll-Spy Navigation (highlights active section on scroll)
- *  3. Real-Time Weather Dashboard (Fetch API, async/await, nested JSON, error handling)
- *  4. Interactive To-Do List (Full CRUD, localStorage, filters, delegation)
- * ==========================================================================
- */
-
-// --------------------------------------------------------------------------
-// 1. Theme Switcher (Runs immediately to prevent theme flash)
-// --------------------------------------------------------------------------
 (function () {
-    const savedTheme = localStorage.getItem('site-theme');
+'use strict';
+
+// --- src/modules/theme.js ---
+/**
+ * Theme Switcher Module
+ * Persists user light/dark mode preference in localStorage with system fallback.
+ */
+const THEME_STORAGE_KEY = 'site-theme';
+function initTheme() {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
     const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const initialTheme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
 
     document.documentElement.setAttribute('data-theme', initialTheme);
 
-    window.addEventListener('DOMContentLoaded', () => {
-        const toggleBtn = document.getElementById('theme-toggle');
-        if (!toggleBtn) return;
+    const toggleBtn = document.getElementById('theme-toggle');
+    if (!toggleBtn) return;
 
-        function updateIcon(theme) {
-            const icon = toggleBtn.querySelector('.theme-icon') || toggleBtn;
-            if (theme === 'dark') {
-                icon.textContent = '☀️';
-                toggleBtn.setAttribute('title', 'Switch to Light Mode');
-                toggleBtn.setAttribute('aria-label', 'Switch to Light Mode');
-            } else {
-                icon.textContent = '🌙';
-                toggleBtn.setAttribute('title', 'Switch to Dark Mode');
-                toggleBtn.setAttribute('aria-label', 'Switch to Dark Mode');
-            }
+    function updateIcon(theme) {
+        const icon = toggleBtn.querySelector('.theme-icon') || toggleBtn;
+        if (theme === 'dark') {
+            icon.textContent = '☀️';
+            toggleBtn.setAttribute('title', 'Switch to Light Mode');
+            toggleBtn.setAttribute('aria-label', 'Switch to Light Mode');
+        } else {
+            icon.textContent = '🌙';
+            toggleBtn.setAttribute('title', 'Switch to Dark Mode');
+            toggleBtn.setAttribute('aria-label', 'Switch to Dark Mode');
+        }
+    }
+
+    updateIcon(initialTheme);
+
+    toggleBtn.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+        const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+
+        document.documentElement.setAttribute('data-theme', nextTheme);
+        localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+        updateIcon(nextTheme);
+    });
+}
+
+// --- src/modules/router.js ---
+/**
+ * Client-Side Hash Router Module
+ * Enables seamless SPA navigation across views without full page reloads,
+ * preserves browser history (Back/Forward), updates document title, and syncs active nav state.
+ */
+const ROUTE_CONFIG = {
+    '/': {
+        viewId: 'view-home',
+        title: 'Alex Rivera | Front-End Developer & Accessibility Specialist',
+        navRoute: '/'
+    },
+    '/catalog': {
+        viewId: 'view-catalog',
+        title: 'Digital Store & UI Kits | Alex Rivera',
+        navRoute: '/catalog'
+    },
+    '/weather': {
+        viewId: 'view-weather',
+        title: 'Weather Forecast | Alex Rivera',
+        navRoute: '/weather'
+    },
+    '/tasks': {
+        viewId: 'view-tasks',
+        title: 'Task Manager | Alex Rivera',
+        navRoute: '/tasks'
+    },
+    '/about': {
+        viewId: 'view-about',
+        title: 'About & Projects | Alex Rivera',
+        navRoute: '/about'
+    },
+    '/contact': {
+        viewId: 'view-contact',
+        title: 'Contact | Alex Rivera',
+        navRoute: '/contact'
+    }
+};
+function normalizeRoute(hashValue) {
+    const raw = (hashValue || '').replace(/^#/, '').trim();
+    if (!raw || raw === '/' || raw === 'top' || raw === 'home') return '/';
+    const withLeadingSlash = raw.startsWith('/') ? raw : `/${raw}`;
+    const cleanPath = withLeadingSlash.replace(/\/+$/, '') || '/';
+
+    // Support legacy anchor links cleanly
+    if (cleanPath === '/todo') return '/tasks';
+    if (cleanPath === '/projects') return '/about';
+    if (cleanPath === '/shop') return '/catalog';
+
+    return ROUTE_CONFIG[cleanPath] ? cleanPath : '/404';
+}
+function navigateTo(routePath) {
+    const targetHash = `#${routePath.startsWith('/') ? routePath : `/${routePath}`}`;
+    if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+    } else {
+        renderCurrentRoute();
+    }
+}
+function renderCurrentRoute() {
+    const path = normalizeRoute(window.location.hash);
+    const views = document.querySelectorAll('[data-route-view]');
+    const navLinks = document.querySelectorAll('[data-route-link]');
+    const routeMeta = ROUTE_CONFIG[path];
+    const targetViewId = routeMeta ? routeMeta.viewId : 'view-not-found';
+
+    views.forEach(view => {
+        const isActive = view.id === targetViewId;
+        view.hidden = !isActive;
+        view.classList.toggle('is-active-route', isActive);
+    });
+
+    navLinks.forEach(link => {
+        const linkRoute = link.getAttribute('data-route-link');
+        const isMatch = routeMeta && linkRoute === routeMeta.navRoute;
+        if (isMatch) {
+            link.setAttribute('aria-current', 'page');
+        } else {
+            link.removeAttribute('aria-current');
+        }
+    });
+
+    document.title = routeMeta
+        ? routeMeta.title
+        : 'Page Not Found | Alex Rivera';
+
+    window.scrollTo({ top: 0, behavior: 'auto' });
+}
+function initRouter() {
+    window.addEventListener('hashchange', renderCurrentRoute);
+
+    // Intercept internal route links for instant SPA transitions
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[data-route-link]');
+        if (!link) return;
+        const route = link.getAttribute('data-route-link');
+        if (!route) return;
+        e.preventDefault();
+        navigateTo(route);
+    });
+
+    renderCurrentRoute();
+}
+
+// --- src/modules/catalog.js ---
+/**
+ * E-Commerce Product Catalog & Shopping Cart Module
+ * Supports search, category filtering, sorting, product quick-view, and persistent cart state.
+ */
+const CART_STORAGE_KEY = 'rivera_store_cart_v1';
+const PRODUCTS = [
+    {
+        id: 'ui-kit-pro',
+        title: 'Accessible UI Component Kit',
+        category: 'UI Kits',
+        price: 49,
+        rating: 4.9,
+        reviews: 128,
+        badge: 'Bestseller',
+        image: 'assets/images/project-1.svg',
+        imageAlt: 'Accessible UI Component Kit preview',
+        summary: '45+ WCAG 2.1 AA compliant vanilla JS & CSS primitives including focus-trapped modals, tabs, and comboboxes.',
+        highlights: ['Zero framework dependencies', 'Full keyboard & screen reader support', 'Light & dark CSS token themes']
+    },
+    {
+        id: 'ecom-grid-system',
+        title: 'Fluid Commerce Grid System',
+        category: 'Templates',
+        price: 39,
+        rating: 4.8,
+        reviews: 94,
+        badge: 'New',
+        image: 'assets/images/project-2.svg',
+        imageAlt: 'Fluid Commerce Grid System preview',
+        summary: 'High-converting responsive storefront layouts built with modern CSS Grid, container queries, and subgrid.',
+        highlights: ['Mobile-first checkout & cart templates', '99+ Lighthouse performance score', 'Modular SCSS & CSS variables']
+    },
+    {
+        id: 'devflow-docs-theme',
+        title: 'DevFlow Documentation Engine',
+        category: 'Templates',
+        price: 29,
+        rating: 4.7,
+        reviews: 76,
+        badge: null,
+        image: 'assets/images/project-3.svg',
+        imageAlt: 'DevFlow Documentation Engine preview',
+        summary: 'Keyboard-first static documentation template with instant client-side search and accessible code blocks.',
+        highlights: ['J/K keyboard section navigation', 'Syntax-ready code snippets', 'Print & dark mode styles included']
+    },
+    {
+        id: 'a11y-audit-toolkit',
+        title: 'WCAG 2.2 Audit Checklist & Scripts',
+        category: 'Tools',
+        price: 24,
+        rating: 5.0,
+        reviews: 63,
+        badge: 'Top Rated',
+        image: 'assets/images/og-cover.svg',
+        imageAlt: 'WCAG 2.2 Audit Checklist preview',
+        summary: 'Actionable engineering checklist, automated contrast helpers, and remediation templates for product teams.',
+        highlights: ['Covers Level A, AA & AAA criteria', 'Screen reader test scripts', 'Notion & Markdown formats']
+    },
+    {
+        id: 'motion-safe-icons',
+        title: 'VectorFlow UI Icon Set (320+ SVGs)',
+        category: 'UI Kits',
+        price: 19,
+        rating: 4.8,
+        reviews: 112,
+        badge: null,
+        image: 'assets/images/person-working.svg',
+        imageAlt: 'VectorFlow UI Icon Set preview',
+        summary: 'Pixel-aligned 24px SVG icon library optimized for inline embedding, CSS theming, and crisp scaling.',
+        highlights: ['SVGO-optimized under 400B each', 'Consistent 1.75px stroke weight', 'Figma & inline SVG sprite ready']
+    },
+    {
+        id: 'perf-handbook',
+        title: 'Zero-Bloat Web Performance Playbook',
+        category: 'Guides',
+        price: 15,
+        rating: 4.9,
+        reviews: 81,
+        badge: 'Essential',
+        image: 'assets/images/avatar.svg',
+        imageAlt: 'Web Performance Playbook cover',
+        summary: 'Practical guide to asset minification, critical CSS, caching headers, and Core Web Vitals optimization.',
+        highlights: ['Real-world bundle size benchmarks', 'Vercel & Netlify header recipes', 'Interactive audit worksheets']
+    }
+];
+function filterAndSortProducts(products, { category = 'All', query = '', sort = 'featured' } = {}) {
+    const normalizedQuery = query.trim().toLowerCase();
+
+    const filtered = products.filter(item => {
+        const matchesCategory = category === 'All' || item.category === category;
+        const matchesQuery = !normalizedQuery ||
+            item.title.toLowerCase().includes(normalizedQuery) ||
+            item.summary.toLowerCase().includes(normalizedQuery) ||
+            item.category.toLowerCase().includes(normalizedQuery);
+        return matchesCategory && matchesQuery;
+    });
+
+    const sorted = [...filtered];
+    if (sort === 'price-asc') {
+        sorted.sort((a, b) => a.price - b.price);
+    } else if (sort === 'price-desc') {
+        sorted.sort((a, b) => b.price - a.price);
+    } else if (sort === 'rating') {
+        sorted.sort((a, b) => b.rating - a.rating || b.reviews - a.reviews);
+    }
+
+    return sorted;
+}
+function calculateCartTotals(cartItems, catalog = PRODUCTS) {
+    let itemCount = 0;
+    let subtotal = 0;
+
+    cartItems.forEach(entry => {
+        const product = catalog.find(p => p.id === entry.id);
+        if (!product || entry.qty <= 0) return;
+        itemCount += entry.qty;
+        subtotal += product.price * entry.qty;
+    });
+
+    const discount = subtotal >= 80 ? Math.round(subtotal * 0.1 * 100) / 100 : 0;
+    const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+
+    return { itemCount, subtotal, discount, total };
+}
+function initCatalog() {
+    const grid = document.getElementById('catalog-grid');
+    const searchInput = document.getElementById('catalog-search');
+    const categoryContainer = document.getElementById('catalog-categories');
+    const sortSelect = document.getElementById('catalog-sort');
+    const emptyState = document.getElementById('catalog-empty');
+    const resultsCount = document.getElementById('catalog-results-count');
+
+    const cartList = document.getElementById('cart-items-list');
+    const cartEmpty = document.getElementById('cart-empty');
+    const cartSubtotal = document.getElementById('cart-subtotal');
+    const cartDiscount = document.getElementById('cart-discount');
+    const cartTotal = document.getElementById('cart-total');
+    const checkoutBtn = document.getElementById('cart-checkout-btn');
+    const clearCartBtn = document.getElementById('cart-clear-btn');
+    const checkoutFeedback = document.getElementById('cart-feedback');
+    const navCartBadge = document.getElementById('nav-cart-badge');
+
+    if (!grid) return;
+
+    let activeCategory = 'All';
+    let searchQuery = '';
+    let activeSort = 'featured';
+    let cart = [];
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(CART_STORAGE_KEY));
+        if (Array.isArray(saved)) cart = saved;
+    } catch {
+        cart = [];
+    }
+
+    function saveCart() {
+        localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    }
+
+    function addToCart(productId) {
+        const existing = cart.find(item => item.id === productId);
+        if (existing) {
+            existing.qty += 1;
+        } else {
+            cart.push({ id: productId, qty: 1 });
+        }
+        if (checkoutFeedback) checkoutFeedback.hidden = true;
+        saveCart();
+        renderCart();
+        renderProducts();
+    }
+
+    function updateCartQty(productId, delta) {
+        const existing = cart.find(item => item.id === productId);
+        if (!existing) return;
+        existing.qty += delta;
+        if (existing.qty <= 0) {
+            cart = cart.filter(item => item.id !== productId);
+        }
+        saveCart();
+        renderCart();
+        renderProducts();
+    }
+
+    function renderCart() {
+        const { itemCount, subtotal, discount, total } = calculateCartTotals(cart);
+
+        if (navCartBadge) {
+            navCartBadge.textContent = String(itemCount);
+            navCartBadge.hidden = itemCount === 0;
         }
 
-        updateIcon(initialTheme);
+        if (!cartList) return;
+        cartList.innerHTML = '';
 
-        toggleBtn.addEventListener('click', () => {
-            const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
-            const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        if (cart.length === 0) {
+            if (cartEmpty) cartEmpty.hidden = false;
+            if (checkoutBtn) checkoutBtn.disabled = true;
+            if (clearCartBtn) clearCartBtn.hidden = true;
+        } else {
+            if (cartEmpty) cartEmpty.hidden = true;
+            if (checkoutBtn) checkoutBtn.disabled = false;
+            if (clearCartBtn) clearCartBtn.hidden = false;
 
-            document.documentElement.setAttribute('data-theme', nextTheme);
-            localStorage.setItem('site-theme', nextTheme);
-            updateIcon(nextTheme);
+            cart.forEach(entry => {
+                const product = PRODUCTS.find(p => p.id === entry.id);
+                if (!product) return;
+
+                const li = document.createElement('li');
+                li.className = 'cart-item';
+
+                const info = document.createElement('div');
+                info.className = 'cart-item-info';
+
+                const title = document.createElement('strong');
+                title.textContent = product.title;
+
+                const price = document.createElement('span');
+                price.className = 'cart-item-price';
+                price.textContent = `$${product.price} × ${entry.qty} = $${product.price * entry.qty}`;
+
+                info.append(title, price);
+
+                const controls = document.createElement('div');
+                controls.className = 'cart-qty-controls';
+
+                const decBtn = document.createElement('button');
+                decBtn.type = 'button';
+                decBtn.className = 'qty-btn';
+                decBtn.textContent = '−';
+                decBtn.setAttribute('aria-label', `Decrease quantity of ${product.title}`);
+                decBtn.addEventListener('click', () => updateCartQty(product.id, -1));
+
+                const qtySpan = document.createElement('span');
+                qtySpan.className = 'qty-value';
+                qtySpan.textContent = String(entry.qty);
+
+                const incBtn = document.createElement('button');
+                incBtn.type = 'button';
+                incBtn.className = 'qty-btn';
+                incBtn.textContent = '+';
+                incBtn.setAttribute('aria-label', `Increase quantity of ${product.title}`);
+                incBtn.addEventListener('click', () => updateCartQty(product.id, 1));
+
+                controls.append(decBtn, qtySpan, incBtn);
+                li.append(info, controls);
+                cartList.appendChild(li);
+            });
+        }
+
+        if (cartSubtotal) cartSubtotal.textContent = `$${subtotal.toFixed(2)}`;
+        if (cartDiscount) cartDiscount.textContent = discount > 0 ? `−$${discount.toFixed(2)} (10% bundle)` : '$0.00';
+        if (cartTotal) cartTotal.textContent = `$${total.toFixed(2)}`;
+    }
+
+    function renderProducts() {
+        const visible = filterAndSortProducts(PRODUCTS, {
+            category: activeCategory,
+            query: searchQuery,
+            sort: activeSort
         });
-    });
-})();
 
-// --------------------------------------------------------------------------
-// 2. DOM Ready Logic
-// --------------------------------------------------------------------------
-document.addEventListener('DOMContentLoaded', () => {
+        grid.innerHTML = '';
 
-    // ----------------------------------------------------------------------
-    // A. Active Navigation Link on Scroll (Scroll-Spy)
-    // ----------------------------------------------------------------------
-    const sections = document.querySelectorAll('section[id]');
-    const navLinks = document.querySelectorAll('.nav-links a');
+        if (resultsCount) {
+            resultsCount.textContent = `Showing ${visible.length} of ${PRODUCTS.length} products`;
+        }
 
-    function updateActiveNav() {
-        const scrollPosition = window.scrollY + 120;
+        if (visible.length === 0) {
+            if (emptyState) emptyState.hidden = false;
+            return;
+        }
+        if (emptyState) emptyState.hidden = true;
 
-        sections.forEach(section => {
-            const top = section.offsetTop;
-            const height = section.offsetHeight;
-            const id = section.getAttribute('id');
+        visible.forEach(product => {
+            const inCart = cart.find(c => c.id === product.id);
+            const card = document.createElement('article');
+            card.className = 'product-card';
 
-            if (scrollPosition >= top && scrollPosition < top + height) {
-                navLinks.forEach(link => {
-                    const href = link.getAttribute('href');
-                    if (href === `#${id}` || (id === 'hero' && href === '#top')) {
-                        link.setAttribute('aria-current', 'page');
-                    } else {
-                        link.removeAttribute('aria-current');
-                    }
-                });
+            const figure = document.createElement('figure');
+            figure.className = 'product-media';
+
+            const img = document.createElement('img');
+            img.src = product.image;
+            img.alt = product.imageAlt;
+            img.width = 400;
+            img.height = 250;
+            img.loading = 'lazy';
+            figure.appendChild(img);
+
+            if (product.badge) {
+                const badge = document.createElement('span');
+                badge.className = 'product-badge';
+                badge.textContent = product.badge;
+                figure.appendChild(badge);
+            }
+
+            const body = document.createElement('div');
+            body.className = 'product-body';
+
+            const topRow = document.createElement('div');
+            topRow.className = 'product-meta-row';
+
+            const catTag = document.createElement('span');
+            catTag.className = 'card-tag';
+            catTag.textContent = product.category;
+
+            const rating = document.createElement('span');
+            rating.className = 'product-rating';
+            rating.textContent = `★ ${product.rating.toFixed(1)} (${product.reviews})`;
+
+            topRow.append(catTag, rating);
+
+            const title = document.createElement('h3');
+            title.textContent = product.title;
+
+            const desc = document.createElement('p');
+            desc.textContent = product.summary;
+
+            const highlights = document.createElement('ul');
+            highlights.className = 'product-highlights';
+            product.highlights.forEach(point => {
+                const li = document.createElement('li');
+                li.textContent = point;
+                highlights.appendChild(li);
+            });
+
+            const footer = document.createElement('div');
+            footer.className = 'product-footer';
+
+            const price = document.createElement('strong');
+            price.className = 'product-price';
+            price.textContent = `$${product.price}`;
+
+            const addBtn = document.createElement('button');
+            addBtn.type = 'button';
+            addBtn.className = inCart ? 'btn btn-accent product-add-btn' : 'btn btn-primary product-add-btn';
+            addBtn.textContent = inCart ? `In Cart (${inCart.qty}) +` : 'Add to Cart';
+            addBtn.addEventListener('click', () => addToCart(product.id));
+
+            footer.append(price, addBtn);
+            body.append(topRow, title, desc, highlights, footer);
+            card.append(figure, body);
+            grid.appendChild(card);
+        });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderProducts();
+        });
+    }
+
+    if (sortSelect) {
+        sortSelect.addEventListener('change', (e) => {
+            activeSort = e.target.value;
+            renderProducts();
+        });
+    }
+
+    if (categoryContainer) {
+        categoryContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.catalog-cat-btn');
+            if (!btn) return;
+            activeCategory = btn.dataset.category || 'All';
+            categoryContainer.querySelectorAll('.catalog-cat-btn').forEach(item => {
+                const isSelected = item === btn;
+                item.classList.toggle('active', isSelected);
+                item.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+            });
+            renderProducts();
+        });
+    }
+
+    if (clearCartBtn) {
+        clearCartBtn.addEventListener('click', () => {
+            cart = [];
+            saveCart();
+            renderCart();
+            renderProducts();
+        });
+    }
+
+    if (checkoutBtn) {
+        checkoutBtn.addEventListener('click', () => {
+            if (cart.length === 0) return;
+            const { itemCount, total } = calculateCartTotals(cart);
+            cart = [];
+            saveCart();
+            renderCart();
+            renderProducts();
+            if (checkoutFeedback) {
+                checkoutFeedback.textContent = `Order confirmed for ${itemCount} item${itemCount === 1 ? '' : 's'} ($${total.toFixed(2)}). Download links are ready in your inbox.`;
+                checkoutFeedback.hidden = false;
             }
         });
     }
 
-    window.addEventListener('scroll', updateActiveNav, { passive: true });
-    updateActiveNav();
+    renderCart();
+    renderProducts();
+}
 
-    // ----------------------------------------------------------------------
-    // B. Real-Time Weather Dashboard (Fetch API, async/await & Nested JSON)
-    // ----------------------------------------------------------------------
-    initWeatherDashboard();
-
-    // ----------------------------------------------------------------------
-    // C. Interactive To-Do List Application
-    // ----------------------------------------------------------------------
-    initTodoApp();
-});
-
+// --- src/modules/weather.js ---
 /**
- * Custom error class for categorizing REST API, network, timeout, and parsing failures.
+ * Real-Time Weather Forecast Module
+ * Uses Fetch API + async/await with Open-Meteo Geocoding and Forecast endpoints.
  */
 class WeatherApiError extends Error {
     constructor(title, message, code, status = null) {
@@ -138,7 +596,6 @@ const WMO_WEATHER_CODES = {
     96: { label: 'Thunderstorm with Hail', dayIcon: '⛈️', nightIcon: '⛈️' },
     99: { label: 'Severe Thunderstorm & Hail', dayIcon: '⛈️', nightIcon: '⛈️' }
 };
-
 function describeWeatherCode(code, isDay = 1) {
     const entry = WMO_WEATHER_CODES[code] || { label: 'Variable Conditions', dayIcon: '🌡️', nightIcon: '🌡️' };
     return {
@@ -146,7 +603,6 @@ function describeWeatherCode(code, isDay = 1) {
         icon: isDay ? entry.dayIcon : entry.nightIcon
     };
 }
-
 function formatWindDirection(degrees) {
     if (typeof degrees !== 'number' || Number.isNaN(degrees)) return 'N/A';
     const directions = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
@@ -166,10 +622,6 @@ function formatDayLabel(isoDate, index) {
     if (Number.isNaN(parsed.getTime())) return isoDate;
     return parsed.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
-
-/**
- * Fetches JSON from a REST endpoint with timeout, HTTP status checks, and structured error handling.
- */
 async function fetchJsonWithTimeout(url, { timeoutMs = 10000, signal: externalSignal } = {}) {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         throw new WeatherApiError(
@@ -212,11 +664,11 @@ async function fetchJsonWithTimeout(url, { timeoutMs = 10000, signal: externalSi
                     'REQUEST_TIMEOUT'
                 );
             }
-            throw err; // Superseded by a newer search
+            throw err;
         }
         throw new WeatherApiError(
             'Network Request Failed',
-            'Unable to reach the weather API. Check your internet connection or network restrictions and retry.',
+            'Unable to reach the weather API. Check your internet connection and retry.',
             'NETWORK_ERROR'
         );
     } finally {
@@ -268,10 +720,6 @@ async function fetchJsonWithTimeout(url, { timeoutMs = 10000, signal: externalSi
 
     return payload;
 }
-
-/**
- * Resolves a city name into matching geographic coordinates using Open-Meteo Geocoding API.
- */
 async function searchCityLocations(cityName, signal) {
     const query = cityName.trim();
     if (!query) {
@@ -295,10 +743,6 @@ async function searchCityLocations(cityName, signal) {
 
     return geoJson.results;
 }
-
-/**
- * Fetches current conditions, hourly series, and 6-day forecast for given coordinates.
- */
 async function fetchForecastForLocation(location, unitSystem = 'metric', signal) {
     const params = new URLSearchParams({
         latitude: String(location.latitude),
@@ -316,27 +760,20 @@ async function fetchForecastForLocation(location, unitSystem = 'metric', signal)
         params.set('precipitation_unit', 'inch');
     }
 
-    const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
-    return fetchJsonWithTimeout(url, { signal });
+    return fetchJsonWithTimeout(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, { signal });
 }
-
-/**
- * Parses nested Open-Meteo geocoding and forecast JSON objects into a normalized dashboard view model.
- */
 function parseWeatherPayload(location, forecast) {
     const { current, current_units: currentUnits, hourly, daily } = forecast;
 
     if (!current || !currentUnits || !hourly || !Array.isArray(hourly.time) || !daily || !Array.isArray(daily.time)) {
         throw new WeatherApiError(
             'Incomplete Weather Data',
-            'The nested JSON response was missing expected current, hourly, or daily weather objects.',
+            'The weather response was missing expected current, hourly, or daily forecast objects.',
             'MALFORMED_PAYLOAD'
         );
     }
 
     const condition = describeWeatherCode(current.weather_code, current.is_day);
-
-    // Find current hour index in nested hourly.time[] array for upcoming 24h (3-hour intervals)
     const currentHourPrefix = typeof current.time === 'string' ? current.time.slice(0, 13) : '';
     let startIdx = hourly.time.findIndex(t => t.startsWith(currentHourPrefix));
     if (startIdx < 0) startIdx = 0;
@@ -356,12 +793,10 @@ function parseWeatherPayload(location, forecast) {
             windSpeed: Math.round(hourly.wind_speed_10m[idx]),
             icon: hourCondition.icon,
             label: hourCondition.label,
-            tempUnit: currentUnits.temperature_2m,
-            windUnit: currentUnits.wind_speed_10m
+            tempUnit: currentUnits.temperature_2m
         });
     }
 
-    // Parse nested daily parallel arrays into structured day objects
     const dailyOutlook = daily.time.slice(0, 5).map((dateStr, idx) => {
         const dayCondition = describeWeatherCode(daily.weather_code[idx], 1);
         return {
@@ -420,29 +855,9 @@ function parseWeatherPayload(location, forecast) {
             }
         },
         hourlySlices,
-        dailyOutlook,
-        rawInspector: {
-            geocodingMatch: {
-                name: location.name,
-                country: location.country,
-                admin1: location.admin1 || null,
-                latitude: location.latitude,
-                longitude: location.longitude,
-                timezone: location.timezone
-            },
-            forecastMetadata: {
-                timezone: forecast.timezone,
-                timezone_abbreviation: forecast.timezone_abbreviation,
-                elevation_m: forecast.elevation,
-                generationtime_ms: forecast.generationtime_ms
-            },
-            current_units: forecast.current_units,
-            current: forecast.current,
-            daily_sample_day_0: todaySummary
-        }
+        dailyOutlook
     };
 }
-
 function initWeatherDashboard() {
     const shell = document.getElementById('weather-shell');
     const searchForm = document.getElementById('weather-search-form');
@@ -517,9 +932,7 @@ function initWeatherDashboard() {
             btn.className = `match-chip ${match.id === selectedId ? 'active' : ''}`;
             const regionSuffix = [match.admin1, match.country_code].filter(Boolean).join(', ');
             btn.textContent = regionSuffix ? `${match.name} (${regionSuffix})` : match.name;
-            btn.addEventListener('click', () => {
-                loadForecastByLocation(match);
-            });
+            btn.addEventListener('click', () => loadForecastByLocation(match));
             matchesContainer.appendChild(btn);
         });
 
@@ -545,7 +958,6 @@ function initWeatherDashboard() {
         errorBox.hidden = true;
         dashboardBox.hidden = false;
 
-        // Current hero card
         document.getElementById('weather-city-name').textContent = model.location.name;
         document.getElementById('weather-country-badge').textContent = model.location.countryCode;
         document.getElementById('weather-region-info').textContent = model.location.regionParts || model.location.timezone;
@@ -559,7 +971,6 @@ function initWeatherDashboard() {
         document.getElementById('weather-condition-text').textContent = model.current.conditionLabel;
         document.getElementById('weather-feels-like').textContent = `Feels like ${model.current.feelsLike}${model.current.units.temp}`;
 
-        // Live metrics cards
         document.getElementById('metric-temp').textContent = `${model.current.temperature}${model.current.units.temp}`;
         document.getElementById('metric-temp-range').textContent =
             model.current.todayMax !== null
@@ -577,11 +988,9 @@ function initWeatherDashboard() {
         document.getElementById('metric-clouds').textContent = `${model.current.cloudCover}${model.current.units.cloud}`;
         document.getElementById('metric-precip').textContent = `Precipitation: ${model.current.precipitation} ${model.current.units.precip}`;
 
-        document.getElementById('metric-uv').textContent =
-            model.current.uvMax !== null ? `UV ${model.current.uvMax}` : 'N/A';
+        document.getElementById('metric-uv').textContent = model.current.uvMax !== null ? `UV ${model.current.uvMax}` : 'N/A';
         document.getElementById('metric-sun-times').textContent = `Sunrise ${model.current.sunrise} • Sunset ${model.current.sunset}`;
 
-        // Nested hourly array rendering
         const hourlyList = document.getElementById('weather-hourly-list');
         hourlyList.innerHTML = '';
         model.hourlySlices.forEach(slot => {
@@ -609,7 +1018,6 @@ function initWeatherDashboard() {
             hourlyList.appendChild(card);
         });
 
-        // Nested daily array rendering
         const dailyList = document.getElementById('weather-daily-list');
         dailyList.innerHTML = '';
         model.dailyOutlook.forEach(day => {
@@ -707,13 +1115,11 @@ function initWeatherDashboard() {
         }
     }
 
-    // Search form submit
     searchForm.addEventListener('submit', (e) => {
         e.preventDefault();
         searchAndLoadCity(cityInput.value);
     });
 
-    // Quick preset & recent city chips (event delegation)
     if (presetsContainer) {
         presetsContainer.addEventListener('click', (e) => {
             const chip = e.target.closest('.preset-chip');
@@ -725,7 +1131,6 @@ function initWeatherDashboard() {
         });
     }
 
-    // Unit toggle (°C vs °F)
     unitButtons.forEach(btn => {
         btn.addEventListener('click', () => {
             const nextUnit = btn.dataset.unit;
@@ -742,7 +1147,6 @@ function initWeatherDashboard() {
         });
     });
 
-    // Retry button on error card
     if (retryBtn) {
         retryBtn.addEventListener('click', () => {
             if (lastAttempt.type === 'location' && lastAttempt.value) {
@@ -753,13 +1157,18 @@ function initWeatherDashboard() {
         });
     }
 
-    // Initial live fetch
     syncUnitButtons();
     const initialCity = localStorage.getItem(LAST_CITY_KEY) || 'London';
     cityInput.value = initialCity;
     searchAndLoadCity(initialCity);
 }
 
+// --- src/modules/todo.js ---
+/**
+ * Task Manager Module
+ * Full CRUD task management with inline editing, status filtering, and localStorage persistence.
+ */
+const STORAGE_KEY = 'portfolio_tasks_v2';
 function initTodoApp() {
     const taskForm = document.getElementById('task-form');
     const taskInput = document.getElementById('task-input');
@@ -771,22 +1180,19 @@ function initTodoApp() {
 
     if (!taskForm || !taskList) return;
 
-    // Load tasks from localStorage or seed initial tasks
-    const STORAGE_KEY = 'portfolio_tasks_v2';
     let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [
         { id: 1, text: 'Finalize Q4 design review slides', completed: true },
         { id: 2, text: 'Send updated accessibility audit report', completed: false },
         { id: 3, text: 'Schedule weekly product sync', completed: false }
     ];
 
-    let currentFilter = 'all'; // 'all' | 'active' | 'completed'
+    let currentFilter = 'all';
 
     function saveTasks() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
     }
 
     function renderTasks() {
-        // Filter tasks
         let visibleTasks = tasks;
         if (currentFilter === 'active') {
             visibleTasks = tasks.filter(t => !t.completed);
@@ -794,10 +1200,8 @@ function initTodoApp() {
             visibleTasks = tasks.filter(t => t.completed);
         }
 
-        // Clear existing DOM
         taskList.innerHTML = '';
 
-        // Empty state check
         if (visibleTasks.length === 0) {
             if (emptyMessage) {
                 emptyMessage.style.display = 'block';
@@ -807,13 +1211,11 @@ function initTodoApp() {
             emptyMessage.style.display = 'none';
         }
 
-        // Dynamically build elements
         visibleTasks.forEach(task => {
             const li = document.createElement('li');
             li.className = `todo-item ${task.completed ? 'completed' : ''}`;
             li.setAttribute('data-id', task.id);
 
-            // Checkbox
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.className = 'todo-checkbox';
@@ -821,43 +1223,35 @@ function initTodoApp() {
             checkbox.setAttribute('data-action', 'toggle');
             checkbox.setAttribute('aria-label', `Mark "${task.text}" as ${task.completed ? 'incomplete' : 'complete'}`);
 
-            // Text
             const span = document.createElement('span');
             span.className = 'todo-text';
             span.textContent = task.text;
             span.title = 'Double-click to edit';
             span.setAttribute('data-action', 'edit');
 
-            // Delete button
             const deleteBtn = document.createElement('button');
             deleteBtn.type = 'button';
             deleteBtn.className = 'btn-icon btn-delete';
             deleteBtn.setAttribute('data-action', 'delete');
             deleteBtn.setAttribute('title', 'Delete task');
             deleteBtn.setAttribute('aria-label', `Delete "${task.text}"`);
-            deleteBtn.innerHTML = '🗑️';
+            deleteBtn.textContent = '🗑️';
 
-            li.appendChild(checkbox);
-            li.appendChild(span);
-            li.appendChild(deleteBtn);
-
+            li.append(checkbox, span, deleteBtn);
             taskList.appendChild(li);
         });
 
-        // Update items left counter
         if (itemsCount) {
             const activeCount = tasks.filter(t => !t.completed).length;
             itemsCount.textContent = `${activeCount} item${activeCount === 1 ? '' : 's'} left`;
         }
 
-        // Update Clear Completed button visibility
         if (clearCompletedBtn) {
             const completedCount = tasks.filter(t => t.completed).length;
             clearCompletedBtn.style.visibility = completedCount > 0 ? 'visible' : 'hidden';
             clearCompletedBtn.textContent = `Clear completed (${completedCount})`;
         }
 
-        // Update active filter button state
         filterButtons.forEach(btn => {
             const isActive = btn.dataset.filter === currentFilter;
             btn.classList.toggle('active', isActive);
@@ -865,25 +1259,18 @@ function initTodoApp() {
         });
     }
 
-    // 1. CREATE: Add new task
     taskForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const text = taskInput.value.trim();
         if (!text) return;
 
-        tasks.push({
-            id: Date.now(),
-            text: text,
-            completed: false
-        });
-
+        tasks.push({ id: Date.now(), text, completed: false });
         saveTasks();
         renderTasks();
         taskInput.value = '';
         taskInput.focus();
     });
 
-    // 2. UPDATE & DELETE: Delegated click listener on parent <ul>
     taskList.addEventListener('click', (e) => {
         const actionBtn = e.target.closest('[data-action]');
         if (!actionBtn) return;
@@ -893,7 +1280,6 @@ function initTodoApp() {
         if (!li) return;
 
         const taskId = Number(li.dataset.id);
-
         if (action === 'toggle') {
             const task = tasks.find(t => t.id === taskId);
             if (task) {
@@ -908,7 +1294,6 @@ function initTodoApp() {
         }
     });
 
-    // 3. UPDATE: Inline double-click to edit text
     taskList.addEventListener('dblclick', (e) => {
         const textSpan = e.target.closest('.todo-text');
         if (!textSpan) return;
@@ -927,7 +1312,6 @@ function initTodoApp() {
         input.focus();
 
         let finished = false;
-
         function finishEdit() {
             if (finished) return;
             finished = true;
@@ -952,7 +1336,6 @@ function initTodoApp() {
         input.addEventListener('blur', finishEdit);
     });
 
-    // 4. FILTER: Tab switching
     filterButtons.forEach(btn => {
         btn.addEventListener('click', () => {
             currentFilter = btn.dataset.filter;
@@ -960,7 +1343,6 @@ function initTodoApp() {
         });
     });
 
-    // 5. BULK DELETE: Clear completed
     if (clearCompletedBtn) {
         clearCompletedBtn.addEventListener('click', () => {
             tasks = tasks.filter(t => !t.completed);
@@ -969,6 +1351,57 @@ function initTodoApp() {
         });
     }
 
-    // Initial load
     renderTasks();
 }
+
+// --- src/modules/contact.js ---
+/**
+ * Contact Inquiry Module
+ * Handles accessible client-side form submission without reloading the SPA.
+ */
+function initContactForm() {
+    const form = document.getElementById('contact-form');
+    const feedback = document.getElementById('contact-feedback');
+    if (!form || !feedback) return;
+
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!form.checkValidity()) {
+            form.reportValidity();
+            return;
+        }
+
+        const nameInput = document.getElementById('full-name');
+        const senderName = nameInput && nameInput.value.trim() ? nameInput.value.trim() : 'there';
+
+        feedback.textContent = `Thank you, ${senderName}! Your inquiry has been received and we'll respond within 24 business hours.`;
+        feedback.hidden = false;
+        form.reset();
+    });
+
+    form.addEventListener('reset', () => {
+        feedback.hidden = true;
+    });
+}
+
+// --- src/main.js ---
+/**
+ * Application Entry Point
+ * Bootstraps theme, SPA client-side router, digital catalog, weather forecast, task manager, and contact form.
+ */
+
+
+
+
+
+
+initTheme();
+
+document.addEventListener('DOMContentLoaded', () => {
+    initRouter();
+    initCatalog();
+    initWeatherDashboard();
+    initTodoApp();
+    initContactForm();
+});
+})();
